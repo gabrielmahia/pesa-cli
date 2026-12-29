@@ -83,6 +83,8 @@ Send money from your shortcode to a phone number.
 pesa b2c 0712345678 1000 --remarks "Chama disbursement"
 ```
 
+In production this shows the amount and number and asks before sending. Scripts that pay without a person present need `--yes`.
+
 ### `pesa balance`
 Request account balance (result posted to your ResultURL asynchronously).
 ```bash

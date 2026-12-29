@@ -126,3 +126,30 @@ def test_a_configured_callback_url_is_used_and_not_warned_about(mock, env):
     r = runner.invoke(_app(), ["stk", "push", "0712345678", "10", "--ref", "WITHCB"], env={**env, "DARAJA_CALLBACK_URL": "https://webhook.site/abc"})
     assert r.exit_code == 0 and "No callback URL" not in r.output
     assert _posts(mock, "/mpesa/stkpush/v1/processrequest")[-1]["body"]["CallBackURL"] == "https://webhook.site/abc"
+
+
+def _live(env):
+    return {**env, "DARAJA_ENVIRONMENT": "production"}   # PESA_BASE_URL still points at the mock, so nothing real is sent
+
+
+def test_a_live_payment_asks_first_and_no_means_no(mock, env):
+    before = len(_posts(mock, "/mpesa/b2c/v3/paymentrequest"))
+    r = runner.invoke(_app(), ["b2c", "0712345678", "5000"], env=_live(env), input="n\n")
+    assert r.exit_code != 0 and "KES 5,000 to +254712345678" in r.output
+    assert len(_posts(mock, "/mpesa/b2c/v3/paymentrequest")) == before
+
+
+def test_a_live_payment_goes_through_after_yes_or_with_the_flag(mock, env):
+    assert "B2C request accepted" in runner.invoke(_app(), ["b2c", "0712345678", "50"], env=_live(env), input="y\n").output
+    assert "B2C request accepted" in runner.invoke(_app(), ["b2c", "0712345678", "50", "--yes"], env=_live(env)).output
+
+
+def test_a_live_payment_without_a_terminal_is_not_sent(mock, env):
+    before = len(_posts(mock, "/mpesa/b2c/v3/paymentrequest"))
+    assert runner.invoke(_app(), ["b2c", "0712345678", "50"], env=_live(env)).exit_code != 0
+    assert len(_posts(mock, "/mpesa/b2c/v3/paymentrequest")) == before
+
+
+def test_zero_and_negative_amounts_are_refused(mock, env):
+    for args in (["b2c", "0712345678", "0"], ["b2c", "0712345678", "--", "-5"], ["stk", "push", "0712345678", "0"]):
+        assert runner.invoke(_app(), args, env=env).exit_code == 2

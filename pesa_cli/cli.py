@@ -230,7 +230,7 @@ def auth():
 @stk_app.command("push")
 def stk_push(
     phone: str = typer.Argument(..., help="Kenyan phone number (any format)"),
-    amount: int = typer.Argument(..., help="Amount in KES (must be integer)"),
+    amount: int = typer.Argument(..., min=1, help="Amount in KES (must be integer)"),
     ref: str = typer.Option("pesa-cli", "--ref", help="AccountReference (max 12 chars)"),
     desc: str = typer.Option("Payment", "--desc", help="TransactionDesc"),
 ):
@@ -334,9 +334,10 @@ def stk_query(
 @app.command()
 def b2c(
     phone: str = typer.Argument(..., help="Recipient phone number"),
-    amount: int = typer.Argument(..., help="Amount in KES"),
+    amount: int = typer.Argument(..., min=1, help="Amount in KES"),
     remarks: str = typer.Option("Payment", "--remarks", help="Transaction remarks"),
     occasion: str = typer.Option("", "--occasion", help="Optional occasion"),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Send without asking first (for scripts). Live payments ask by default."),
 ):
     """Send money from shortcode to a phone number (B2C)."""
     phone = _normalise_phone(phone)
@@ -347,6 +348,10 @@ def b2c(
     security_cred     = require_credential("security_credential",    "Security Credential")
     result_url        = get_credential("result_url")    or "https://example.com/b2c/result"
     timeout_url       = get_credential("timeout_url")   or "https://example.com/b2c/timeout"
+
+    if (get_credential("environment") or "sandbox") == "production" and not yes:
+        # Real money, and M-PESA payments are hard to reverse: show the normalised number and ask.
+        typer.confirm(f"LIVE payment: send KES {amount:,} to +{phone}?", abort=True)
 
     with console.status(f"Sending KES {amount:,} to +{phone}..."):
         try:
